@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <AssemblyName>zerodrop</AssemblyName>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\ZeroDrop.Core\ZeroDrop.Core.csproj" />
+        <ProjectReference Include="..\ZeroDrop.Transport\ZeroDrop.Transport.csproj" />
+    </ItemGroup>
+</Project>

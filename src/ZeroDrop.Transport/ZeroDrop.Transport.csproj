@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <ProjectReference Include="..\ZeroDrop.Core\ZeroDrop.Core.csproj" />
+    </ItemGroup>
+</Project>

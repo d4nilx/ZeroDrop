@@ -50,42 +50,32 @@ Build a cross-platform CLI utility for direct peer-to-peer file transfer without
 
 ## 3. High-Level Architecture
 
-> In an enterprise design, this section would usually include a component diagram (Mermaid or C4) to show how business logic is isolated from infrastructure.
-
 ```text
-+---------------------------------------------------------------+
-|                        PhantomDrop.CLI                        |
-|       (Argument parsing, TUI progress, user input)            |
-+-------------------------------+-------------------------------+
-                                |
-                                v
-+---------------------------------------------------------------+
-|                       PhantomDrop.Core                        |
-|  +------------------------+  +-----------------------------+  |
-|  |   SessionOrchestrator  |  |      CascadeCipherEngine    |  |
-|  |   (State Machine)      |  | (ChaCha20 + Custom ARX/Perm)|  |
-|  +-----------+------------+  +--------------+--------------+  |
-|              |                              |                 |
-|              v                              v                 |
-|  +---------------------------------------------------------+  |
-|  |               IPeerTransport (Abstraction)              |  |
-|  +----------------------------+----------------------------+  |
-+-------------------------------|-------------------------------+
-                                |
-          +---------------------+---------------------+
-          | (v1.0: LAN)                               | (v2.0: WAN)
-          v                                           v
-+-------------------+                       +-------------------+
-| UdpDiscovery +    |                       | BlindRelay /      |
-| DirectTcpStream   |                       | UdpHolePunching   |
-+-------------------+                       +-------------------+
+ZeroDrop.Cli ------> ZeroDrop.Transport ------> ZeroDrop.Core
+     |                                               ^
+     +-----------------------------------------------+
 ```
 
-### Solution Module Breakdown (`PhantomDrop.sln`)
+Dependencies point only towards `Core`. `Core` defines the interfaces it needs (`IPeerTransport`, `IPeerConnection`), and `Transport` implements them, so a WAN transport can be added in v2.0 without changing `Core`.
 
-1. **`PhantomDrop.Core`** — a clean library with no console dependencies. Contains the frame protocol, session state machine, and cryptography.
-2. **`PhantomDrop.CLI`** — a thin client layer built with `Spectre.Console`.
-3. **`PhantomDrop.Tests`** — unit and integration tests (covering cascade encryption, malformed packets, and incorrect passphrases).
+### Solution Module Breakdown (`ZeroDrop.sln`)
+
+| Project | Responsibility | Must not contain |
+| :--- | :--- | :--- |
+| `src/ZeroDrop.Core` | Protocol, cryptography, session state machine, transport interfaces | Console I/O, sockets |
+| `src/ZeroDrop.Transport` | LAN: UDP discovery and TCP (v1.0). WAN: relay / hole punching (v2.0) | Passphrases, keys, session logic |
+| `src/ZeroDrop.Cli` | Argument parsing, progress, prompts, wiring the parts together | Protocol or crypto logic |
+| `tests/ZeroDrop.Tests` | Unit and integration tests | |
+
+### Where New Code Goes
+
+| Component | Location | Milestone |
+| :--- | :--- | :--- |
+| Frame serializer | `Core/Protocol` | M1 |
+| UDP beacon, TCP connection | `Transport/Lan` | M1 |
+| Key exchange, key derivation, `IChunkCipher` implementations | `Core/Cryptography` | M2 |
+| Session state machine, chunking, `.part` file, SHA-256 check | `Core/Sessions` | M3 |
+| `send` / `receive` commands | `Cli/Commands` | M4 |
 
 ---
 
@@ -160,7 +150,7 @@ Each block of plaintext file data $M_i$ (where $i$ is the chunk index) undergoes
 
 ## 6. Verification Plan
 
-* **Unit tests (`PhantomDrop.Tests`):**
+* **Unit tests (`ZeroDrop.Tests`):**
   * Verify that the custom ARX/Shuffle layer is symmetric (`Decode(Encode(data, K2)) == data`).
   * Test that modifying one bit in an encrypted frame throws `AuthenticationTagMismatchException`.
   * Test an incorrect passphrase during the handshake.
